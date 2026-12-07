@@ -1,0 +1,142 @@
+<div class="container-fluid" style="max-width: 900px;">
+  <h2 class="mt-3">Should You Trust a Game with 100% Positive Reviews?</h2>
+  <p class="text-muted">What does it take for a game to be truly "Overwhelmingly Positive"?</p>
+
+  <h3 class="mt-4">Part I. Overview</h3>
+
+  <h4 class="mt-3">1. Introduction</h4>
+  <p>When I look for games on Steam, I often check the reviews, especially for games labeled
+    "Overwhelmingly Positive".</p>
+  <p>Over time, I noticed something odd. Some games have only three or four reviews but a 100%
+    positive rate. Valve's Portal 2, on the other hand, has about 140,000 reviews and is 98.7%
+    positive. If we sorted games by positive rate alone, those small games would rank above
+    Portal 2.</p>
+  <p>But should we really believe that a game with three or four good reviews is more popular
+    than Portal 2?</p>
+  <p>So I set out to answer two questions:</p>
+  <ul>
+    <li>When a game has only a few reviews, how can we better estimate its true chance of getting
+      a positive review?</li>
+    <li>When we don't yet know enough about the games, how should we decide which one to recommend
+      next?</li>
+  </ul>
+  <p>In this project I use two Bayesian algorithms. The first is <b>Bayesian inference with a
+    Beta-Binomial model</b>, which forms and updates a belief about each game's positive rate.
+    The second is <b>Thompson sampling</b>, which makes recommendations while that belief is
+    still uncertain.</p>
+
+  <h4 class="mt-4">2. What data did I collect?</h4>
+  <p>I used the <b>Steam Store Games (Clean Dataset)</b> by Nik Davis on Kaggle. It was collected
+    in 2019 from the Steam Store and SteamSpy APIs.</p>
+  <p>After cleaning, 27,033 games remain, and the CSV file is about 0.8 MB. Each row is one game,
+    with these fields:</p>
+  <table class="table table-sm w-auto">
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>name</code></td><td>Game name</td></tr>
+      <tr><td><code>positive</code></td><td>Number of positive reviews</td></tr>
+      <tr><td><code>negative</code></td><td>Number of negative reviews</td></tr>
+      <tr><td><code>n</code></td><td>Total number of reviews</td></tr>
+    </tbody>
+  </table>
+  <p>Both algorithms work from these review counts. The raw like-rate is:</p>
+  <p class="ms-3"><i>Raw like-rate = positive reviews / total reviews</i></p>
+
+  <h4 class="mt-4">3. Why is this topic important to me?</h4>
+  <p>As a Steam player, I often have to decide whether to buy a game I haven't played.</p>
+  <p>For an older game with lots of reviews, the raw like-rate is a fairly reliable guide. But what
+    if a game just came out and has only twenty-some reviews? How do I judge whether it's worth
+    buying?</p>
+  <p>When there are only a few reviews, one new review, good or bad, can change the like-rate a lot.
+    So I wanted a method that looks not only at a game's current like-rate, but also at whether
+    there is enough evidence behind it.</p>
+  <p>Bayesian statistics offers a neat way to do this: first form an initial belief from existing
+    data (the <b>prior</b>), then keep updating that belief as new evidence comes in (the
+    <b>posterior</b>).</p>
+  <p>This question also connects to my current research on AI agents. An agent usually can't know
+    everything about the real world. It has to form beliefs from limited information and then
+    decide what to do next.</p>
+  <p>So with this project, I wanted to start from a fairly simple game-recommendation problem and
+    learn Bayesian inference and decision-making under uncertainty.</p>
+
+  <h4 class="mt-4">4. How did I analyze the data?</h4>
+  <p>I followed the six phases of the Data Science Project Lifecycle.</p>
+
+  <h5 class="mt-3">Phase 1 — Discovery</h5>
+  <p>I started with two hypotheses.</p>
+  <p><b>H1:</b> For games with few reviews, the raw like-rate is easily swayed by chance. A Bayesian
+    estimate can reduce this effect and give a more stable ranking.<br>
+    <i>Success criterion:</i> games with extreme like-rates based on only a few reviews have less
+    effect on the ranking, and well-rated games backed by plenty of reviews rise to the top.</p>
+  <p><b>H2:</b> With a limited number of recommendations, Thompson sampling earns a higher expected
+    total reward than greedy and random strategies.<br>
+    <i>Success criterion:</i> across ten repeated simulations, Thompson sampling has the lowest
+    average cumulative regret.</p>
+
+  <h5 class="mt-3">Phase 2 — Data Preparation</h5>
+  <p>I cleaned the raw data in R (<code>prepare_data.R</code>):</p>
+  <ul>
+    <li>Removed games with no reviews.</li>
+    <li>Removed rows with an empty name.</li>
+    <li>Removed 42 rows with a duplicate game name.</li>
+    <li>Calculated each game's total number of reviews and raw like-rate.</li>
+  </ul>
+  <p>Exploring the data showed that review counts are very uneven. Some games have over a million
+    reviews, yet the median game in the dataset has only 36.</p>
+  <p>This shows that the uncertainty of small samples is a real problem, not just a hypothesis.</p>
+
+  <h5 class="mt-3">Phase 3 — Model Planning</h5>
+  <p>Based on the data, I chose two algorithms.</p>
+  <p>The first is the <b>Beta-Binomial model</b>. Each review has only two outcomes, positive or
+    negative, so the review data can be described with a binomial distribution. Our belief about
+    the unknown true like-rate can be described with a Beta distribution.</p>
+  <p>The second is <b>Thompson sampling</b>. It is a decision strategy for the multi-armed bandit
+    problem. It uses Bayesian posterior distributions to balance exploring unfamiliar games against
+    using what we already know.</p>
+  <p>Both algorithms share the same Bayesian updating step, so together they form a complete path
+    from belief to decision.</p>
+
+  <h5 class="mt-3">Phase 4 — Model Building</h5>
+  <p>For Bayesian inference, I used the reviews of all 27,033 games and fitted a Beta prior by
+    maximum likelihood estimation.</p>
+  <p>Then, for each game, I computed the posterior distribution, the posterior mean and the 90%
+    credible interval from its actual reviews, and compared the results of different ranking
+    methods.</p>
+  <p>For Thompson sampling, I built a simulated recommendation environment. Candidate games are
+    chosen from games with at least 500 reviews, and each game's overall like-rate serves as the
+    hidden true probability in the simulation.</p>
+  <p>The recommender can't see these probabilities. It can only learn from the feedback it gets
+    after each recommendation.</p>
+  <p>I ran three strategies, Thompson sampling, greedy and random, ten times each, and compared
+    them by average cumulative regret.</p>
+
+  <h5 class="mt-3">Phase 5 — Communicate Results</h5>
+  <p>I built an interactive R Shiny app with three main experiment pages.</p>
+  <table class="table table-sm">
+    <thead><tr><th>Page</th><th>What it does</th><th>What you can change</th></tr></thead>
+    <tbody>
+      <tr><td>1 · Bayesian ranking</td><td>Compares different ratings and ranking methods</td>
+          <td>Prior strength, minimum number of reviews, ranking method</td></tr>
+      <tr><td>2 · Bayesian updating</td><td>Shows how the belief changes as reviews come in</td>
+          <td>Game, number of reviews seen</td></tr>
+      <tr><td>3 · Decision making</td><td>Compares recommendation strategies</td>
+          <td>Number of games, number of rounds, random seed, round to inspect</td></tr>
+    </tbody>
+  </table>
+  <p>With these controls, users can see not only the final results but also how the model's
+    beliefs, rankings and decisions change when the parameters change.</p>
+
+  <h5 class="mt-3">Phase 6 — Operationalize</h5>
+  <p>The project is built in R Shiny, deployed on shinyapps.io, with code and data on GitHub.</p>
+  <p>When the app starts, it reads the cleaned data and refits the Beta prior automatically.</p>
+  <p>If new Steam data becomes available, you can rerun <code>prepare_data.R</code> to clean it and
+    redeploy the app. No model parameters need to be changed by hand.</p>
+
+  <h3 class="mt-5">Part II. Findings</h3>
+
+  <h4 class="mt-3">5. What did I find?</h4>
+  <h5 class="mt-3">Finding 1 — 100% positive doesn't always mean a game is well liked</h5>
+  <p>Of the 27,033 games, 2,901 have a raw like-rate of 100%.</p>
+  <p>But 2,304 of them, about 79.4%, have fewer than ten reviews.</p>
+  <p>Figure 1 shows how the like-rate relates to the number of reviews.</p>
+</div>

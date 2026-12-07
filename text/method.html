@@ -1,0 +1,180 @@
+<div class="container-fluid mb-5" style="max-width: 900px;">
+<h3 class="mt-3">Part III. Method &amp; Math</h3>
+
+<h4 class="mt-4">1. Why these algorithms fit the data</h4>
+<p class="alert alert-secondary"><b>Algorithm category: Other</b></p>
+<p>This project uses two linked Bayesian algorithms:</p>
+<ul>
+  <li><b>Algorithm 1:</b> Bayesian inference with a Beta-Binomial model</li>
+  <li><b>Algorithm 2:</b> Thompson sampling for a multi-armed bandit</li>
+</ul>
+<p>For each game, we can see how many positive and negative reviews it has, but we can't see its
+  true chance of getting a positive review.</p>
+<p>So I first use the Beta-Binomial model to estimate this unknown probability. Then I use
+  Thompson sampling to study how to make recommendations based on an uncertain belief.</p>
+
+<h4 class="mt-4">2. Likelihood and Prior</h4>
+<p>First, I define three variables:</p>
+<ul>
+  <li>\(n\): the total number of reviews for a game.</li>
+  <li>\(k\): the number of positive reviews.</li>
+  <li>\(\theta\): the game's unknown true probability of a positive review.</li>
+</ul>
+
+<h5 class="mt-3">Bernoulli distribution</h5>
+<p>Each review has only two possible outcomes: positive or negative.</p>
+<p>I use a random variable \(Y\) for a single review, where \(Y = 1\) means positive and
+  \(Y = 0\) means negative. So a positive review happens with probability \(\theta\), and a
+  negative one with probability \(1 - \theta\).</p>
+
+<h5 class="mt-3">Binomial distribution</h5>
+<p>If we have \(n\) independent reviews, each with the same chance \(\theta\) of being positive,
+  the binomial distribution gives the probability of seeing exactly \(k\) positive ones:</p>
+$$ P(k \mid \theta) = \binom{n}{k}\,\theta^{k}(1-\theta)^{n-k} $$
+<p>Here \(\binom{n}{k}\) is the number of ways to choose which \(k\) of the \(n\) reviews are
+  positive.</p>
+<p>For example, if a game's true like-rate is 60%, the chance that exactly three out of four
+  players leave a positive review is</p>
+$$ \binom{4}{3} \times 0.6^{3} \times 0.4 = 34.56\%. $$
+<p>This formula tells us how likely a particular set of reviews is, given the true like-rate.
+  This is the <b>likelihood</b>.</p>
+
+<h5 class="mt-3">Beta distribution</h5>
+<p>In reality, we don't know the true value of \(\theta\). So I use a Beta distribution to
+  describe our belief about this unknown probability:</p>
+$$ \theta \sim \operatorname{Beta}(a, b), \qquad
+   p(\theta) = \frac{\theta^{a-1}(1-\theta)^{b-1}}{B(a,b)}. $$
+<p>It has two parameters, \(a\) and \(b\). In this project, you can think of them as the weight
+  of imaginary positive and negative reviews.</p>
+<p>The mean of the Beta distribution and the prior strength are:</p>
+$$ \mathbb{E}[\theta] = \frac{a}{a+b}, \qquad \text{Prior strength} = a + b. $$
+<p>For example, Beta(7, 3) and Beta(70, 30) both have a mean of 70%, but the second is much
+  narrower. It means we are more sure about the like-rate.</p>
+
+<h4 class="mt-4">3. Bayesian Updating</h4>
+<p>Bayes' theorem describes how new evidence updates what we already believe:</p>
+$$ \text{Posterior} = \frac{\text{Likelihood} \times \text{Prior}}{\text{Evidence}} $$
+<p>Here the prior is a Beta distribution and the likelihood is binomial. When we multiply them,
+  the part that depends on \(\theta\) is:</p>
+$$ p(\theta \mid k) \;\propto\; \theta^{a+k-1}(1-\theta)^{b+n-k-1}. $$
+<p>So after updating, the posterior is still a Beta distribution:</p>
+$$ \theta \mid k \sim \operatorname{Beta}(a + k,\; b + n - k). $$
+<p>This means we can simply add the new positive reviews to \(a\) and the new negative reviews
+  to \(b\).</p>
+<p>When the prior and posterior belong to the same family of distributions like this, the prior
+  is called a <b>conjugate prior</b>.</p>
+<p>For example, suppose a game's prior is Beta(6, 4) and it then gets three positive reviews.
+  Its posterior becomes Beta(9, 4), and the posterior mean moves from 60% to</p>
+$$ \frac{9}{9 + 4} = 69.23\%. $$
+
+<h5 class="mt-3">Posterior mean</h5>
+<p>The posterior mean is</p>
+$$ \mathbb{E}[\theta \mid k] = \frac{a + k}{a + b + n}. $$
+<p>It can also be written as a weighted average of the raw like-rate and the prior mean:</p>
+$$ \mathbb{E}[\theta \mid k] = w \cdot \frac{k}{n} + (1 - w) \cdot \frac{a}{a+b},
+   \qquad w = \frac{n}{n + a + b}. $$
+<p>When there are few reviews, the prior carries more weight. As reviews add up, the model relies
+  more and more on the actual reviews. This is the math behind <b>shrinkage</b>.</p>
+
+<h5 class="mt-3">Credible interval</h5>
+<p>Besides the posterior mean, I use the 5th and 95th percentiles of the posterior to build a 90%
+  credible interval.</p>
+<p>Given the model and the observed data, there is a 90% posterior probability that the true
+  like-rate lies in this interval.</p>
+<p>With more reviews, the posterior usually becomes narrower, and so does the interval.</p>
+<p>So I use the lower bound of the credible interval as a more cautious way to rank games. It
+  takes into account both the estimated like-rate and how uncertain that estimate is.</p>
+
+<h4 class="mt-4">4. Predicting the Next Review</h4>
+<p>Under the Beta-Binomial model, the predicted probability that the next review is positive
+  equals the mean of the current posterior:</p>
+$$ P(\text{next review is positive} \mid \text{reviews so far}) = \frac{a + k}{a + b + n}. $$
+<p>When a new review arrives, the current posterior becomes the prior for the next step. If the
+  review is positive, add 1 to \(a\); if it is negative, add 1 to \(b\).</p>
+<p>Updating one review at a time gives the same final posterior as updating with all reviews at
+  once.</p>
+<p>Because the Steam data doesn't include the order of reviews, the project simulates reviews
+  from each game's overall like-rate and uses the Shiny app to show how the Bayesian belief
+  updates.</p>
+<p>This experiment is meant to help understand the algorithm. It is not a test against real
+  review history.</p>
+
+<h4 class="mt-4">5. Empirical Bayes</h4>
+<p>In practice, I didn't just pick the prior parameters \(a\) and \(b\) myself.</p>
+<p>I used the reviews of all 27,033 games and found, by maximum likelihood estimation, the prior
+  that best explains the observed data.</p>
+<p>Integrating out the unknown \(\theta\) gives each game's Beta-Binomial marginal
+  probability:</p>
+$$ P(k_i \mid a, b) = \binom{n_i}{k_i}\,\frac{B(a + k_i,\; b + n_i - k_i)}{B(a, b)}. $$
+<p>Then I used R's <code>optim()</code> function to find the \(a\) and \(b\) that maximize the
+  sum of log-likelihoods across all games. The result is</p>
+$$ a \approx 3.88, \qquad b \approx 1.49. $$
+<p>This means that before we see any reviews of a game, we can use the reviews of all Steam games
+  to form a starting belief with a mean of about 72%.</p>
+
+<h4 class="mt-4">6. Thompson Sampling</h4>
+<p>The first algorithm is about forming and updating beliefs about games. The second is about
+  using those beliefs to make decisions.</p>
+<p>I model game recommendation as a <b>multi-armed bandit</b> problem.</p>
+<p>Suppose we have several games, each with an unknown like-rate. In each round, the recommender
+  can pick only one game and then learns whether the player liked it.</p>
+<p>The recommender has to balance two goals:</p>
+<ul>
+  <li><b>Exploration:</b> try games we don't know well yet.</li>
+  <li><b>Exploitation:</b> recommend the game that looks best based on what we know.</li>
+</ul>
+
+<h5 class="mt-3">How Thompson sampling works</h5>
+<ol>
+  <li>Start every game with a Beta(1, 1) distribution.</li>
+  <li>Draw one random value from each game's current Beta posterior.</li>
+  <li>Recommend the game with the largest drawn value.</li>
+  <li>Get the player's feedback: 1 if they like it, 0 if they don't.</li>
+  <li>Update the recommended game's Beta distribution with this feedback.</li>
+  <li>Go to the next round.</li>
+</ol>
+<p>Note that Thompson sampling compares values drawn from the posteriors, not the posterior
+  means.</p>
+<p>So a game we know little about can still draw a large value in some round, even if its
+  posterior mean is low, and get a chance to be explored.</p>
+<p>As feedback builds up, the model learns more and more about every game.</p>
+
+<h5 class="mt-3">Baseline strategies</h5>
+<p>To judge how well Thompson sampling does, I compared it with two baselines.</p>
+<ul>
+  <li><b>Random:</b> picks a game at random each time and ignores past feedback.</li>
+  <li><b>Greedy:</b> always picks the game with the highest posterior mean. It uses what it knows,
+    but may not explore unknown games enough.</li>
+</ul>
+
+<h5 class="mt-3">Evaluation metric: cumulative regret</h5>
+<p>I use cumulative regret to measure how each strategy performs:</p>
+$$ \text{Regret}(T) = \sum_{t=1}^{T} \big( \max_j \theta_j - \theta_{A_t} \big). $$
+<p>Here \(\max_j \theta_j\) is the highest true like-rate among the candidate games, and
+  \(\theta_{A_t}\) is the true like-rate of the game recommended in round \(t\).</p>
+<p>For example, if the best game has a 90% like-rate and the recommended game has 60%, the regret
+  for that round is 0.9 &minus; 0.6 = 0.3.</p>
+<p>Adding up the regret of every round gives the cumulative regret of the whole run.</p>
+<p>It measures how much expected reward a strategy loses compared with the ideal strategy, so
+  lower is better.</p>
+
+<h4 class="mt-4">7. Limitations</h4>
+<ol>
+  <li>The model assumes that, given the true like-rate, reviews of the same game are independent,
+    and that this rate doesn't change over time. In reality, game updates, price changes and
+    shifts in the player community can all affect reviews.</li>
+  <li>Players who post reviews on Steam don't necessarily represent all players. So the like-rate
+    isn't the same as a game's objective quality.</li>
+  <li>The dataset doesn't include the real order of reviews, so the Bayesian updating page uses
+    simulated reviews, not real review history.</li>
+</ol>
+
+<h4 class="mt-4">References</h4>
+<ul class="small">
+  <li>Gelman et al. <i>Bayesian Data Analysis</i>, Chapter 2.</li>
+  <li>Russo et al. (2018). <i>A Tutorial on Thompson Sampling</i>.</li>
+  <li>Agrawal &amp; Goyal (2012). <i>Analysis of Thompson Sampling for the Multi-armed Bandit
+    Problem</i>.</li>
+  <li>Nik Davis. <i>Steam Store Games (Clean Dataset)</i>, Kaggle, 2019.</li>
+</ul>
+</div>

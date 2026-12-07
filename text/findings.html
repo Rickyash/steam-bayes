@@ -1,0 +1,60 @@
+<div class="container-fluid mb-5" style="max-width: 900px;">
+  <p class="mt-3">The plot has a funnel shape. When a game has few reviews, its like-rate can be
+    anywhere from 0% to 100%. As the number of reviews grows, the like-rates cluster more
+    tightly.</p>
+  <p>This means that with small samples, the raw like-rate is more likely to be extreme.</p>
+  <p>Using maximum likelihood estimation, I got a prior of about Beta(3.88, 1.49). Its mean is
+    about 72%, and its strength is equal to about five imaginary reviews.</p>
+  <p>With the Bayesian method, games with few reviews are pulled clearly toward the prior mean.
+    For games with many reviews, the prior has very little effect. This is called
+    <b>shrinkage</b>.</p>
+  <p>Table 1 compares the ranking by raw like-rate with the ranking by the lower bound of the
+    Bayesian credible interval. Games that ranked high on just a few positive reviews lose their
+    advantage. Instead, games with many reviews and high like-rates, such as Portal 2 and
+    Factorio, move to the top.</p>
+  <p>So the results <b>support H1</b>: the Bayesian method reduces the effect of extreme
+    small-sample ratings on the ranking.</p>
+  <p>This doesn't mean the Bayesian ranking always reflects a game's true quality. It means the
+    ranking takes into account both the estimated like-rate and how much evidence stands
+    behind it.</p>
+
+  <h5 class="mt-4">Finding 2 — Thompson sampling balances exploration and exploitation better</h5>
+  <p>In the recommendation experiment, I chose five games, ran 1,000 rounds of recommendations,
+    and repeated each strategy ten times.</p>
+  <table class="table table-sm w-auto">
+    <thead><tr><th>Strategy</th><th class="text-end">Average cumulative regret</th></tr></thead>
+    <tbody>
+      <tr><td>Random</td><td class="text-end">84.3</td></tr>
+      <tr><td>Greedy</td><td class="text-end">46.0</td></tr>
+      <tr><td>Thompson sampling</td><td class="text-end">22.6</td></tr>
+    </tbody>
+  </table>
+  <p>Cumulative regret measures how much expected reward a strategy loses compared with an ideal
+    strategy that always recommends the best game.</p>
+  <p>Random does worst, because it never changes what it does based on past feedback.</p>
+  <p>Greedy always picks the game with the highest current estimate, so it makes use of what it
+    knows. But if a game happens to get good feedback early on, greedy may decide too soon that
+    it is the best and never try the others enough.</p>
+  <p>Thompson sampling looks at both the current estimate and how uncertain it is. So even if a
+    game's posterior mean is lower right now, it still gets a chance to be recommended as long as
+    we don't know it well.</p>
+  <p>In this simulation, Thompson sampling's average cumulative regret was about half of
+    greedy's.</p>
+  <p>So the results <b>support H2</b>. But since the experiment uses a limited set of candidate
+    games and simulated feedback, it doesn't show that Thompson sampling beats other strategies
+    in every recommendation setting.</p>
+
+  <h4 class="mt-4">6. Conclusion</h4>
+  <p>Through this project, I found that looking only at the like-rate isn't enough to judge a game.
+    We also need to consider how many reviews stand behind that rate and how uncertain the
+    estimate is.</p>
+  <p>Bayesian inference let me form a belief from limited evidence and keep updating it as new
+    reviews arrive.</p>
+  <p>Thompson sampling went one step further. It showed how to use that belief to make decisions
+    and keep learning from new feedback.</p>
+  <p>Together, the two algorithms helped me understand a simple but complete loop of learning and
+    decision-making:</p>
+  <p class="text-center fw-bold">Prior → Evidence → Posterior → Decision → New Evidence</p>
+  <p>This loop applies not only to game ratings and recommendations. It can also help us understand
+    other intelligent systems that have to make decisions with incomplete information.</p>
+</div>
